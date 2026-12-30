@@ -1,10 +1,7 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
-// Shared visual frame for /story/[id] (reading saved story) and /story/new
-// during streaming. Keeps the compact header in the same place across the
-// transition so swapping streaming text for the paginated Reader doesn't
-// produce a visible jump.
+// Shared visual frame for the story reader, with a compact sticky header.
 interface StoryShellProps {
     title: string
     level?: string | null

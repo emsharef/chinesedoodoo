@@ -2,38 +2,16 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { FSRS, Card, Rating } from 'fsrs.js'
+import { KNOWN_STABILITY_DAYS } from '@/lib/progress'
 
 const fsrs = new FSRS()
 
 export async function getReviewQueue(language: string = 'zh-CN', limit: number = 30) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return { items: [], dueCount: 0, newCount: 0, learningCount: 0 }
+    if (!user) return { items: [] }
 
     const now = new Date().toISOString()
-
-    // Counts (head-only queries, no row data)
-    const [{ count: dueCount }, { count: newCount }, { count: learningCount }] = await Promise.all([
-        supabase
-            .from('chinese_vocab_items')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', user.id)
-            .eq('language', language)
-            .in('status', ['learning', 'review', 'relearning'])
-            .lte('next_review', now),
-        supabase
-            .from('chinese_vocab_items')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', user.id)
-            .eq('language', language)
-            .eq('status', 'new'),
-        supabase
-            .from('chinese_vocab_items')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', user.id)
-            .eq('language', language)
-            .eq('status', 'learning'),
-    ])
 
     const { data: items } = await supabase
         .from('chinese_vocab_items')
@@ -45,12 +23,7 @@ export async function getReviewQueue(language: string = 'zh-CN', limit: number =
         .order('next_review', { ascending: true, nullsFirst: false })
         .limit(limit)
 
-    return {
-        items: items ?? [],
-        dueCount: dueCount ?? 0,
-        newCount: newCount ?? 0,
-        learningCount: learningCount ?? 0,
-    }
+    return { items: items ?? [] }
 }
 
 // Find an example sentence by scanning the user's recent stories for one that contains the word.
@@ -58,6 +31,16 @@ export async function findExampleSentence(word: string, language: string = 'zh-C
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return null
+
+    // The line where the user first met the word, if we saved one.
+    const { data: item } = await supabase
+        .from('chinese_vocab_items')
+        .select('first_sentence')
+        .eq('user_id', user.id)
+        .eq('language', language)
+        .eq('word', word)
+        .maybeSingle()
+    if (item?.first_sentence) return item.first_sentence
 
     const { data: stories } = await supabase
         .from('chinese_stories')
@@ -102,7 +85,7 @@ export async function submitReview(itemId: string, rating: number) {
         reps: item.repetition_count,
         lapses: item.lapses ?? 0,
         state: (item.status === 'new' || !item.last_review) ? 0 : item.status === 'learning' ? 1 : item.status === 'review' ? 2 : 3,
-        last_review: item.last_review ? new Date(item.last_review) : undefined as any,
+        last_review: item.last_review ? new Date(item.last_review) : (undefined as unknown as Date),
     }
 
     // Calculate new state
@@ -119,6 +102,10 @@ export async function submitReview(itemId: string, rating: number) {
             difficulty: newCard.difficulty,
             repetition_count: newCard.reps,
             lapses: newCard.lapses,
+            // Holding a card for weeks proves the word; forgetting it takes that back.
+            known_at: rating === 1
+                ? null
+                : item.known_at ?? (newCard.stability >= KNOWN_STABILITY_DAYS ? new Date().toISOString() : null),
             last_review: new Date().toISOString(),
             next_review: newCard.due.toISOString(),
             status: newCard.state === 0 ? 'new' : newCard.state === 1 ? 'learning' : newCard.state === 2 ? 'review' : 'relearning',
@@ -135,6 +122,7 @@ export async function submitReview(itemId: string, rating: number) {
     return { success: true }
 }
 
+// The same words getReviewQueue would offer, without its per-session limit.
 export async function getDueCount(language: string = 'zh-CN') {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
@@ -145,8 +133,8 @@ export async function getDueCount(language: string = 'zh-CN') {
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('language', language)
-        .in('status', ['learning', 'review', 'relearning'])
-        .lte('next_review', new Date().toISOString())
+        .in('status', ['new', 'learning', 'review', 'relearning'])
+        .or(`next_review.lte.${new Date().toISOString()},next_review.is.null`)
 
     return count ?? 0
 }

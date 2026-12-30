@@ -10,13 +10,13 @@
 //
 // Safe to import from both server and client.
 
-import { Segment, useDefault } from 'segmentit'
+import { Segment, useDefault as withDefaultDictionary } from 'segmentit'
 
-let cachedSegmentit: ReturnType<typeof useDefault> | null = null
+let cachedSegmentit: ReturnType<typeof withDefaultDictionary> | null = null
 
 function getSegmentit() {
     if (!cachedSegmentit) {
-        cachedSegmentit = useDefault(new Segment())
+        cachedSegmentit = withDefaultDictionary(new Segment())
     }
     return cachedSegmentit
 }
@@ -61,6 +61,11 @@ function segmentJapanese(text: string): string[] {
 export function segmentText(content: string, language: string): string[] {
     if (!content) return []
     if (language === 'zh-CN' || language === 'zh-TW') {
+        // segmentit's running time explodes on long stretches without punctuation
+        // (about 100 characters hangs the server), so those go to the built-in one.
+        if (/\p{Script=Han}{50}/u.test(content)) {
+            return Array.from(new Intl.Segmenter('zh', { granularity: 'word' }).segment(content), (s) => s.segment)
+        }
         return getSegmentit().doSegment(content).map((s) => s.w)
     }
     if (language === 'ja') {

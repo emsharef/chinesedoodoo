@@ -1,58 +1,94 @@
 @import "tailwindcss";
 
+/* Dusk plum and seal red. Every colour has a light and a dark value; the mode
+   follows the device unless the reader picks one (data-theme on <html>). */
 @theme {
-  --color-retro-bg: #1a1b26;
-  --color-retro-paper: #24283b;
-  --color-retro-primary: #7aa2f7;
-  --color-retro-secondary: #bb9af7;
-  --color-retro-accent: #ff9e64;
-  --color-retro-text: #c0caf5;
-  --color-retro-muted: #565f89;
+  --color-retro-bg: light-dark(#fbfafb, #191722);
+  --color-retro-paper: light-dark(#f1ebf0, #262235);
+  --color-retro-primary: light-dark(#b3182a, #ff8a8f);
+  --color-retro-accent: light-dark(#8f5200, #f2b661);
+  --color-retro-text: light-dark(#221f2b, #ece8ee);
+  --color-retro-muted: light-dark(#686273, #aaa3b5);
+  --color-retro-line: light-dark(#ddd5dd, #3b3649);
 
+  --font-serif: var(--font-literata), "Noto Serif SC", serif;
+  --font-sans: var(--font-noto-sans), system-ui, sans-serif;
+}
+
+/* Quotes and apostrophes are full-width in Noto Serif SC: right for Chinese,
+   wrong for English. So the Latin face goes first except in CJK text. */
+:lang(zh), :lang(ja), :lang(ko) {
   --font-serif: "Noto Serif SC", serif;
-  --font-sans: "Inter", sans-serif;
 }
 
-:root {
-  --background: #1a1b26;
-  --foreground: #c0caf5;
-}
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 @layer base {
   body {
     @apply bg-retro-bg text-retro-text font-sans antialiased;
   }
 
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    @apply font-serif font-bold tracking-tight;
+  h1, h2, h3 {
+    @apply font-serif font-semibold tracking-tight;
+  }
+
+  button:not(:disabled), summary, select, label:has(input) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-retro-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 }
 
-/* iOS Safari zooms in on focus when an input's font-size is below 16px.
-   Pin the minimum at 16px on small screens so the page stays put. Outside
-   @layer base + !important so it beats Tailwind utilities like text-sm. */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-12 rounded-full px-6 font-semibold transition-colors disabled:opacity-50;
+  }
+  .btn-main {
+    @apply bg-retro-primary text-retro-bg hover:bg-retro-primary/85;
+  }
+  .btn-quiet {
+    @apply bg-retro-paper text-retro-text hover:bg-retro-line;
+  }
+  .link {
+    @apply text-retro-primary underline decoration-retro-primary/40 underline-offset-4 hover:decoration-retro-primary;
+  }
+  .field {
+    @apply w-full min-h-12 rounded-lg border border-retro-line bg-retro-bg px-4 py-2 text-retro-text placeholder:text-retro-muted focus:border-retro-primary focus:outline-none;
+  }
+  .page {
+    @apply mx-auto w-full max-w-4xl px-4 py-6 sm:py-10;
+  }
+}
+
+/* A new word is pressed onto the page like a seal. */
+@keyframes stamp {
+  from { opacity: 0; transform: scale(1.5) rotate(-6deg); }
+}
+@keyframes plan {
+  from { transform: scaleX(0.02); }
+  to { transform: scaleX(0.96); }
+}
+
+.stamp { animation: stamp 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* iOS Safari zooms in on focus when an input's font-size is below 16px. */
 @media (max-width: 767px) {
-  input:not([type="checkbox"]):not([type="radio"]),
-  textarea,
-  select {
+  input:not([type="checkbox"]):not([type="radio"]), textarea, select {
     font-size: 16px !important;
   }
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  @apply bg-retro-bg;
-}
-
-::-webkit-scrollbar-thumb {
-  @apply bg-retro-muted rounded-full;
 }

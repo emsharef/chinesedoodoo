@@ -18,7 +18,8 @@ export async function login(formData: FormData) {
 
     if (error) {
         console.error('Login error:', error)
-        redirect('/error?message=' + encodeURIComponent(error.message))
+        const message = error.code === 'invalid_credentials' ? 'That email and password don’t match. Check them, or create an account.' : error.message
+        redirect('/login?message=' + encodeURIComponent(message))
     }
 
     revalidatePath('/', 'layout')
@@ -42,7 +43,7 @@ export async function signup(formData: FormData) {
 
     if (error) {
         console.error('Signup error:', error)
-        redirect('/error?message=' + encodeURIComponent(error.message))
+        redirect('/login?message=' + encodeURIComponent(error.message))
     }
 
     if (data?.user && !data.session) {
@@ -87,7 +88,7 @@ export async function requestPasswordReset(formData: FormData) {
 
     if (error) {
         console.error('Password reset error:', error)
-        redirect('/error?message=' + encodeURIComponent(error.message))
+        redirect('/login/forgot-password?message=' + encodeURIComponent(error.message))
     }
 
     redirect('/login/check-email')
@@ -99,13 +100,13 @@ export async function resetPassword(formData: FormData) {
 
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
-        redirect('/error?message=' + encodeURIComponent('Reset link expired. Please request a new one.'))
+        redirect('/login/forgot-password?message=' + encodeURIComponent('That link has expired. Send yourself a new one.'))
     }
 
     const { error } = await supabase.auth.updateUser({ password })
 
     if (error) {
-        redirect('/error?message=' + encodeURIComponent(error.message))
+        redirect('/login/update-password?message=' + encodeURIComponent(error.message))
     }
 
     revalidatePath('/', 'layout')

@@ -2,6 +2,11 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import Reader from '@/components/Reader'
+import { asMotif } from '@/lib/covers'
+import { vocabForm } from '@/lib/gloss'
+import { fetchAll } from '@/lib/supabase-pages'
+import EpisodeReader from '@/components/EpisodeReader'
+import type { Annotation, PlannedEpisode } from '@/lib/story-engine'
 import StoryShell from '@/components/StoryShell'
 import { levelLabel } from '@/lib/levels'
 
@@ -25,6 +30,51 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
         .single()
 
     if (!story) redirect('/')
+
+    if (story.series_id && story.annotation) {
+        const annotation = story.annotation as Annotation
+        const [{ data: series }, { data: before }, knownWords] = await Promise.all([
+            supabase.from('chinese_series').select('title_english, cover, total_episodes, plan').eq('id', story.series_id).single(),
+            supabase
+                .from('chinese_stories')
+                .select('recap:annotation->>recap')
+                .eq('series_id', story.series_id)
+                .eq('episode_number', story.episode_number - 1)
+                .maybeSingle(),
+            fetchAll<{ word: string }>((from, to) =>
+                supabase
+                    .from('chinese_vocab_items')
+                    .select('word')
+                    .eq('user_id', user.id)
+                    .eq('language', story.language)
+                    .not('known_at', 'is', null)
+                    .order('id')
+                    .range(from, to),
+            ),
+        ])
+        if (!series) redirect('/')
+        const inEpisode = new Set(Object.keys(annotation.gloss).map((w) => vocabForm(annotation.gloss, w)))
+        return (
+            <EpisodeReader
+                key={story.id}
+                storyId={story.id}
+                seriesId={story.series_id}
+                seriesTitle={series.title_english}
+                cover={asMotif(series.cover)}
+                title={story.title}
+                number={story.episode_number}
+                total={series.total_episodes}
+                language={story.language}
+                fontSize={profile?.font_size || 'medium'}
+                annotation={annotation}
+                known={knownWords.map((w) => w.word).filter((w) => inEpisode.has(w))}
+                recap={(before as { recap: string } | null)?.recap ?? null}
+                isRead={!!story.is_read}
+                initialTapped={story.tapped_words}
+                nextTeaser={(series.plan as PlannedEpisode[])[story.episode_number]?.summary ?? null}
+            />
+        )
+    }
 
     const { segmentText } = await import('@/lib/segment')
     const language = story.language || 'zh-CN'

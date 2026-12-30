@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { Smile, ThumbsUp, Dumbbell, ChevronLeft, ChevronRight, Languages } from 'lucide-react'
 import { lookupWord } from '@/app/actions/lookup'
 import { paginate, defaultTargetChars } from '@/lib/pagination'
@@ -92,11 +93,11 @@ export default function Reader({
     readAt = null,
     readings,
 }: ReaderProps) {
+    const router = useRouter()
     const [selectedWord, setSelectedWord] = useState<string | null>(null)
     const [definition, setDefinition] = useState<DefinitionResult | null>(null)
     const [isLoading, setIsLoading] = useState(false)
     const [showPhonetic, setShowPhonetic] = useState(false)
-    const [tappedWords, setTappedWords] = useState<Set<string>>(new Set())
     // Japanese readings extend as the user looks up new words this session.
     const [localReadings, setLocalReadings] = useState<Record<string, string>>(readings ?? {})
 
@@ -152,7 +153,7 @@ export default function Reader({
         let cancelled = false
         async function recompute() {
             try {
-                await (document as any).fonts?.ready
+                await document.fonts?.ready
             } catch {
                 // ignore — older browsers
             }
@@ -250,15 +251,9 @@ export default function Reader({
         setSelectedWord(word)
         setIsLoading(true)
         setDefinition(null)
-        setTappedWords((s) => {
-            if (s.has(word)) return s
-            const next = new Set(s)
-            next.add(word)
-            return next
-        })
 
         try {
-            const result = await lookupWord(word, language)
+            const result = await lookupWord(word, language, storyId)
             setDefinition(result)
             // Cache the reading so the phonetic overlay can show it for this
             // word on subsequent renders without another lookup.
@@ -279,8 +274,8 @@ export default function Reader({
             // Keep any segment that contains a letter character. Drops pure
             // punctuation/whitespace across all languages.
             const words = segments.filter((s) => /\p{L}/u.test(s))
-            await markStoryAsRead(storyId, rating, words, language, Array.from(tappedWords))
-            window.location.href = '/'
+            await markStoryAsRead(storyId, rating, words)
+            router.push('/')
         } catch (error) {
             console.error(error)
             alert('Failed to mark story as read')
@@ -323,7 +318,7 @@ export default function Reader({
     }`
 
     return (
-        <div className="relative flex flex-col h-[calc(100vh-7rem)] sm:h-[calc(100vh-8rem)]">
+        <div lang={language} className="relative flex flex-col h-[calc(100vh-7rem)] sm:h-[calc(100vh-8rem)]">
             {/* Hidden measurement: renders ALL segments at the visible reader's
                 width so we can derive page boundaries from offsetTop. */}
             <div
@@ -437,7 +432,7 @@ export default function Reader({
                                 <button
                                     onClick={() => handleCompleteStory('easy')}
                                     disabled={isLoading}
-                                    className="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-w-[72px]"
+                                    className="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-retro-paper text-retro-text hover:bg-retro-line transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-w-[72px]"
                                 >
                                     <Smile size={22} />
                                     <span className="font-bold text-xs">Easy</span>
@@ -446,7 +441,7 @@ export default function Reader({
                                 <button
                                     onClick={() => handleCompleteStory('good')}
                                     disabled={isLoading}
-                                    className="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-w-[72px]"
+                                    className="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-retro-paper text-retro-text hover:bg-retro-line transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-w-[72px]"
                                 >
                                     <ThumbsUp size={22} />
                                     <span className="font-bold text-xs">Good</span>
@@ -455,7 +450,7 @@ export default function Reader({
                                 <button
                                     onClick={() => handleCompleteStory('hard')}
                                     disabled={isLoading}
-                                    className="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-red-500/10 text-red-600 hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-w-[72px]"
+                                    className="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-retro-paper text-retro-text hover:bg-retro-line transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-w-[72px]"
                                 >
                                     <Dumbbell size={22} />
                                     <span className="font-bold text-xs">Hard</span>
@@ -486,7 +481,7 @@ export default function Reader({
                                         <p className="text-lg text-retro-text">{definition.english}</p>
                                     </div>
                                 ) : (
-                                    <div className="text-red-400">Failed to load definition</div>
+                                    <div className="text-retro-primary">Failed to load definition</div>
                                 )}
                             </div>
                             <button

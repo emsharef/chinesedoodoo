@@ -1,28 +1,15 @@
-
-import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
-import VocabularyList from './VocabularyList'
+import { createClient } from '@/utils/supabase/server'
+import { getVocabulary } from './actions'
+import WordList, { type Word } from './WordList'
 
-export default async function VocabularyPage() {
+export default async function WordsPage() {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
-
     if (!user) redirect('/login')
 
+    const { data: profile } = await supabase.from('chinese_profiles').select('target_language').eq('id', user.id).single()
+    const language = profile?.target_language || 'zh-CN'
 
-
-    const { data: profile } = await supabase
-        .from('chinese_profiles')
-        .select('target_language')
-        .eq('id', user.id)
-        .single()
-
-    const targetLang = profile?.target_language || 'zh-CN'
-
-    return (
-        <div className="container mx-auto px-4 py-8">
-            <h1 className="text-3xl font-bold text-retro-primary mb-8">Vocabulary</h1>
-            <VocabularyList language={targetLang} />
-        </div>
-    )
+    return <WordList language={language} words={(await getVocabulary(language)) as Word[]} />
 }

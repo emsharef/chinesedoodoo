@@ -2,7 +2,6 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 
 export async function resetAccount() {
     const supabase = await createClient()
@@ -10,6 +9,14 @@ export async function resetAccount() {
 
     if (!user) {
         throw new Error('Not authenticated')
+    }
+
+    // Series first: deleting one deletes its episodes
+    const { error: seriesError } = await supabase.from('chinese_series').delete().eq('user_id', user.id)
+
+    if (seriesError) {
+        console.error('Error deleting series:', seriesError)
+        throw new Error('Failed to delete series')
     }
 
     // Delete all stories
@@ -116,10 +123,7 @@ export async function updateLanguage(lang: string) {
         throw new Error('Failed to update settings')
     }
 
-    revalidatePath('/')
-    revalidatePath('/settings')
-    revalidatePath('/story/new')
-    revalidatePath('/vocabulary')
+    revalidatePath('/', 'layout')
     return { success: true }
 }
 
